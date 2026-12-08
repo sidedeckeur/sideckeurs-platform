@@ -14,7 +14,7 @@ const stop=async()=>{if(server&&server.exitCode===null&&server.signalCode===null
 const wait=async(fn)=>{for(let i=0;i<100;i++){let r=fn();if(r)return r;await new Promise(r=>setTimeout(r,50))}throw Error('Timeout '+logs)};
 const client=()=>{let cookie='';return async(p,b,k='')=>{let r=await fetch('http://127.0.0.1:8766'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','X-Key':k,Cookie:cookie},...(b?{body:JSON.stringify(b)}:{})});let c=r.headers.get('set-cookie');if(c)cookie=c.split(';')[0];let v=await r.json();if(!r.ok)throw Error(v.error);return v}};
 let a=client(),b=client(),c=client(),anon=client(),pw='strong password 123!';
-async function account(x,email){await x('/api/account',{type:'register',email,name:email,password:pw});let code=await wait(()=>logs.match(new RegExp('verify '+email+': ([a-f0-9]+)'))?.[1]);await x('/api/account',{type:'verify',email,code});return x('/api/account',{type:'login',email,password:pw})}
+async function account(x,email){await x('/api/account',{type:'register',ageConfirmed:true,termsAccepted:true,privacyRead:true,email,name:email,password:pw});let code=await wait(()=>logs.match(new RegExp('verify '+email+': ([a-f0-9]+)'))?.[1]);await x('/api/account',{type:'verify',email,code});return x('/api/account',{type:'login',email,password:pw})}
 try{
  start();await wait(()=>logs.includes('8766'));
  const aa=await account(a,'a@example.org'),bb=await account(b,'b@example.org');await account(c,'c@example.org');
