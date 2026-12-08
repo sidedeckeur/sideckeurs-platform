@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,cp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {communityData} from './community.mjs';
+import {eloHistory} from './public/elo.js';
+import {rank,meta} from './public/community-stats.js';
+import {tournamentRows} from './sync.mjs';
+const dir=await mkdtemp(path.join(tmpdir(),'stm571-'));
+await cp(process.cwd(),dir,{recursive:true,filter:p=>!p.includes('local-data.json')&&!p.includes('node_modules')&&!p.includes('local-backups')});
+let server,logs='';const start=()=>{logs='';server=spawn(process.execPath,['local.mjs'],{cwd:dir,stdio:['ignore','pipe','pipe']});server.stdout.on('data',b=>logs+=b);server.stderr.on('data',b=>logs+=b)};
+const stop=async()=>{if(server&&server.exitCode===null&&server.signalCode===null){const end=new Promise(r=>server.once('exit',r));server.kill();await end}};
+const wait=async(fn)=>{for(let i=0;i<100;i++){let r=fn();if(r)return r;await new Promise(r=>setTimeout(r,50))}throw Error('Timeout '+logs)};
+const client=()=>{let cookie='';return async(p,b,k='')=>{let r=await fetch('http://127.0.0.1:8766'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','X-Key':k,Cookie:cookie},...(b?{body:JSON.stringify(b)}:{})});let c=r.headers.get('set-cookie');if(c)cookie=c.split(';')[0];let v=await r.json();if(!r.ok)throw Error(v.error);return v}};
+let a=client(),b=client(),c=client(),anon=client(),pw='strong password 123!';
+async function account(x,email){await x('/api/account',{type:'register',email,name:email,password:pw});let code=await wait(()=>logs.match(new RegExp('verify '+email+': ([a-f0-9]+)'))?.[1]);await x('/api/account',{type:'verify',email,code});return x('/api/account',{type:'login',email,password:pw})}
+try{
+ start();await wait(()=>logs.includes('8766'));
+ const aa=await account(a,'a@example.org'),bb=await account(b,'b@example.org');await account(c,'c@example.org');
+ const ev=await a('/api/create',{format:'single',bo:3,registration:'auto'}),ep='/api/event/'+ev.id;
+ const ap=await a(ep,{type:'add',name:'Organizer',deck:'A'});
+ const bp=await b(ep,{type:'register',name:'Opponent',deck:'B'});
+ await a('/api/me/profile',{type:'link-player',event:ev.id,key:ap.playerKey});
+ assert.deepEqual((await a('/api/me/profile')).events.map(x=>x.role).sort(),['admin','player']);
+ assert.equal((await a(ep)).role,'admin');assert.equal((await a(ep+'?join=1')).role,'player');assert.equal((await a(ep,null,ap.playerKey)).role,'player');assert.equal((await a(ep,null,ev.key)).role,'admin');assert.equal((await a(ep+'?view=public',null,ev.key)).role,'public');
+ assert.equal((await b(ep,null,ev.key)).role,'public');assert.equal((await c(ep,null,ap.playerKey)).role,'public');assert.equal((await anon(ep,null,ap.playerKey)).role,'public');
+ await assert.rejects(c('/api/me/profile',{type:'link-player',event:ev.id,key:ap.playerKey}));await assert.rejects(b('/api/me/profile',{type:'event',event:ev.id,key:ev.key}));
+ await assert.rejects(a(ep+'?join=1',{type:'register',name:'Duplicate'}));await assert.rejects(a('/api/me/profile',{type:'link-player',event:ev.id,key:bp.playerKey}));
+ await a(ep+'?join=1',{type:'check',value:true});assert.equal((await a(ep)).players.find(p=>p.id===ap.playerId).check,true);
+ await assert.rejects(a(ep+'?join=1',{type:'event-delete'}));
+ await a(ep,{type:'comp-start'});await a(ep,{type:'comp-next'});await a(ep,{type:'comp-publish'});let match=(await a(ep)).competition.rounds[0].matches[0];
+ const winA=match.a===ap.playerId;
+ await a(ep,{type:'comp-admin-result',match:match.id,a:winA?2:0,b:winA?0:2});
+ let data=await a('/api/community');assert.equal(data.matches.length,1);assert.equal(data.diagnostics[0].reason,'eligible');assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1516);assert.equal(eloHistory(data.members,data.matches).ratings.get(bb.id),1484);assert.equal(rank(data.members,data.matches).find(x=>x.id===aa.id).w,1);assert.equal((await a('/api/me/profile')).matches.filter(m=>m.source==='tournament').length,1);assert.equal((await b('/api/me/profile')).matches.filter(m=>m.source==='tournament').length,1);
+ assert.equal(rank(data.members,[...data.matches,...data.matches]).find(x=>x.id===aa.id).w,1);assert.deepEqual(meta([...data.matches,...data.matches],data.participation),meta(data.matches,data.participation));
+ await a(ep,{type:'comp-admin-result',match:match.id,a:winA?0:2,b:winA?2:0});data=await a('/api/community');assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1484);assert.equal(data.matches.length,1);
+ await stop();let file=path.join(dir,'local-data.json'),db=JSON.parse(await readFile(file,'utf8')),p=db._profiles[Object.values(db._accounts).find(u=>u.id===aa.id).profile];
+ p.events=p.events.filter(x=>x.key!==ap.playerKey);await writeFile(file,JSON.stringify(db));start();await wait(()=>logs.includes('8766'));await a('/api/account',{type:'login',email:'a@example.org',password:pw});data=await a('/api/community');assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1500);
+ await a('/api/me/profile',{type:'link-player',event:ev.id,key:ap.playerKey});data=await a('/api/community');assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1484);assert.equal(eloHistory(data.members,data.matches).history.get(aa.id).length,1);
+ const ev2=await a('/api/create',{registration:'auto'}),ep2='/api/event/'+ev2.id;assert.equal((await a(ep2+'?join=1')).role,'public');const ap2=await a(ep2+'?join=1',{type:'register',name:'Organizer 2'});assert.equal(ap2.state.role,'player');assert.equal((await a(ep2)).role,'admin');assert.equal((await a(ep2+'?join=1')).role,'player');await assert.rejects(a(ep2+'?join=1',{type:'register',name:'Duplicate 2'}));
+ await stop();db=JSON.parse(await readFile(file,'utf8'));const ua=Object.values(db._accounts).find(u=>u.id===aa.id),ub=Object.values(db._accounts).find(u=>u.id===bb.id);p=db._profiles[ua.profile];p.events.reverse();data=communityData(db,ua);assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1484);assert.equal(tournamentRows(db,p).length,1);
+ db._profiles[ub.profile].events.push({event:ev.id,key:ap.playerKey});data=communityData(db,ua);assert.equal(eloHistory(data.members,data.matches).ratings.get(aa.id),1500);assert.notEqual(data.diagnostics.find(x=>x.event===ev.id).reason,'eligible');
+ console.log('V5.7.1 HTTP + historical ELO: dual role, private links, registration, permissions, correction, duplicate protection, historical recovery, ambiguous accounts OK');
+}finally{await stop();await rm(dir,{recursive:true,force:true})}

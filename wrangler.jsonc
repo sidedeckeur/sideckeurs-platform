@@ -1,0 +1,35 @@
+{
+  "name": "sideckeurs-tournament-manager",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "EVENTS",
+        "class_name": "Tournament"
+      },
+      {
+        "name": "PROFILES",
+        "class_name": "Profile"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Tournament"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "Profile"
+      ]
+    }
+  ]
+}

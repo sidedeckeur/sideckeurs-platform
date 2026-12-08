@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+local-data.json*
+local-backups/
+node_modules/
+*.log
+*.zip
+*.pem
+*.key
+*.pfx
+*.sqlite*
+.wrangler/
+__pycache__/

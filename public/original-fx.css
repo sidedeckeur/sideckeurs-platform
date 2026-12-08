@@ -1,0 +1,80 @@
+.live-original .winner{position:absolute;top:43%;left:20%;width:60%;text-align:center;background:#111e;border:2px solid #e9bf66;padding:2cqw;color:#ffe1a0;font-size:3cqw;font-weight:850;animation:original531-enter .5s both}
+.live-original .winner:empty{display:none}
+@keyframes original531-float{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-3cqw)}}
+@keyframes original531-zero{50%{filter:brightness(2);transform:scale(.97)}}
+@keyframes original531-enter{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.live-original .winner{z-index:5;background:none;border:0;box-shadow:none;padding:0;font:italic bold 3.4cqw Georgia,serif;color:#ffe0a0;text-shadow:0 2px 5px #000,0 0 1cqw #ac702e}
+.live-original.hide-result .winner{display:none}
+@keyframes original531-still{0%,95%{opacity:1}100%{opacity:0}}
+@keyframes original531-prestige-in{from{opacity:0;transform:translateY(.5cqw);filter:brightness(2)}to{opacity:1;transform:none;filter:brightness(1)}}
+@keyframes original531-hit{50%{filter:brightness(1.7) saturate(3);box-shadow:0 0 1cqw #ff253d}}
+@keyframes original531-gain{50%{filter:brightness(1.5);box-shadow:0 0 1cqw #76e3a0}}
+@keyframes original531-coinflip{from{transform:rotateY(1080deg) scale(.5);opacity:0}to{transform:none;opacity:1}}
+.live-original .winner{position:absolute;inset:auto 18% 35% 18%;display:none;z-index:8;pointer-events:none;text-align:center;font-family:Georgia,serif;color:#fff2df;text-shadow:0 .12cqw .35cqw #000,0 0 1.1cqw rgba(172,112,46,.45)}
+.live-original .winner.active{display:block}
+.live-original .winner::before,.live-original .winner::after{content:"";position:absolute;top:50%;width:28%;height:.15cqw;background:linear-gradient(90deg,transparent,#f3cd88,#9a1e35,#f3cd88,transparent);opacity:.95;filter:drop-shadow(0 0 .45cqw rgba(232,182,92,.55))}
+.live-original .winner::before{left:-1%;transform:translateY(-50%) skewX(-28deg)}
+.live-original .winner::after{right:-1%;transform:translateY(-50%) skewX(28deg)}
+.live-original .winner-kicker{font-size:1.2cqw;letter-spacing:.55cqw;text-transform:uppercase;color:#f0c777;margin-bottom:.35cqw;opacity:.92}
+.live-original .winner-name{font-size:4.6cqw;line-height:1;font-style:italic;font-weight:700;letter-spacing:.08cqw;color:#fff5e0}
+.live-original .winner-sub{margin-top:.45cqw;font-size:1.15cqw;letter-spacing:.25cqw;text-transform:uppercase;color:#e8c789}
+.live-original .winner.gamewin .winner-name{font-size:4.35cqw}
+.live-original .winner.matchwin .winner-kicker{color:#ffe4a6}
+.live-original .winner.matchwin .winner-name{font-size:5.1cqw;text-shadow:0 .15cqw .35cqw #000,0 0 1.6cqw rgba(241,200,121,.65)}
+.live-original .winner.matchwin .winner-sub{font-size:1.35cqw}
+.live-original .md-reveal{animation:original531-mdEntrance .82s cubic-bezier(.17,.84,.29,1.12) both, original531-mdGlow 2.6s ease-out both}
+@keyframes original531-mdEntrance{0%{opacity:0;transform:translateY(1.2cqw) scale(.88);filter:brightness(2.1) blur(.12cqw)}55%{opacity:1;transform:translateY(0) scale(1.03);filter:brightness(1.25)}100%{opacity:1;transform:translateY(0) scale(1);filter:brightness(1)}}
+@keyframes original531-mdGlow{0%{text-shadow:0 0 0 rgba(0,0,0,0),0 0 0 rgba(241,193,97,0)}35%{text-shadow:0 .12cqw .35cqw #000,0 0 1.8cqw rgba(241,193,97,.78)}100%{text-shadow:0 .12cqw .35cqw #000,0 0 1.1cqw rgba(172,112,46,.45)}}
+@keyframes original531-victoryPulse{0%{filter:brightness(1)}35%{filter:brightness(1.8) saturate(1.45);transform:translateY(-.12cqw)}100%{filter:brightness(1);transform:none}}
+@keyframes original531-defeatDrop{0%{filter:brightness(1)}40%{filter:brightness(.75) saturate(.7);transform:translateY(.18cqw)}100%{filter:brightness(1);transform:none}}
+.live-original .dicefx{position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:9;display:none;pointer-events:none}
+.live-original .dicefx.active{display:block}
+.live-original .dice-card{position:relative;width:16cqw;aspect-ratio:1;border:.26cqw solid #d6af68;border-radius:1.1cqw;background:linear-gradient(145deg,rgba(22,9,11,.95),rgba(55,16,25,.92));box-shadow:0 0 1.6cqw rgba(212,142,44,.42),0 .35cqw 1.2cqw rgba(0,0,0,.45);overflow:hidden}
+.live-original .dice-card img{position:absolute;inset:9% 9% 21% 9%;width:82%;height:70%;object-fit:contain;filter:drop-shadow(0 .16cqw .2cqw rgba(0,0,0,.55))}
+.live-original .dice-top{position:absolute;left:0;right:0;top:.45cqw;text-align:center;font:bold .95cqw Georgia,serif;letter-spacing:.22cqw;color:#f6d38f;text-shadow:0 1px 2px #000}
+.live-original .dice-value{position:absolute;left:50%;bottom:.6cqw;transform:translateX(-50%);min-width:3.1cqw;padding:.1cqw .9cqw;border-radius:.55cqw;background:linear-gradient(180deg,#f5dfac,#b88d4a);color:#20120b;font:bold 2.6cqw Georgia,serif;line-height:1.15;text-align:center;box-shadow:0 0 .8cqw rgba(245,223,172,.45)}
+@keyframes original531-diceRoll{0%{opacity:0;transform:translateX(-50%) translateY(.9cqw) scale(.6) rotate(-18deg)}35%{opacity:1;transform:translateX(-50%) translateY(0) scale(1.05) rotate(10deg)}55%{transform:translateX(-50%) scale(.98) rotate(-8deg)}75%{transform:translateX(-50%) scale(1.02) rotate(4deg)}100%{opacity:1;transform:translateX(-50%) scale(1) rotate(0)}}
+@keyframes original531-diceSettle{0%,72%{filter:brightness(1)}80%{filter:brightness(1.45)}100%{filter:brightness(1)}}
+.live-original .dualdice{top:24%;width:66%;left:50%;text-align:center;color:#f8dfac;font-family:Georgia,serif;--die:8cqw;text-shadow:0 2px 5px #000;}
+.live-original .dice-heading{font-size:1.5cqw;letter-spacing:.35cqw;margin-bottom:1.2cqw}
+.live-original .dice-pair{display:flex;justify-content:center;gap:10cqw}
+.live-original .die-item{width:24cqw;min-width:0}
+.live-original .die-label{font-weight:bold;font-size:1.65cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:1.8cqw}
+.live-original .die-scene{width:var(--die);height:var(--die);margin:0 auto;perspective:35cqw}
+.live-original .die-bounce,.live-original .die-cube{width:100%;height:100%;transform-style:preserve-3d}
+.live-original .die-cube{position:relative}
+.live-original .die-face{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;padding:13%;background:linear-gradient(135deg,#3a2528,#100b0e 65%,#291318);border:.18cqw solid #dfb66e;box-shadow:inset 0 0 .8cqw #a65b3133;border-radius:.5cqw;backface-visibility:hidden}
+.live-original .die-face i{width:65%;aspect-ratio:1;border-radius:50%}
+.live-original .die-face .pip{background:radial-gradient(circle at 35% 25%,#fff2c9,#c49a51);box-shadow:0 0 .12cqw #e8ba75}
+.live-original .die-face img{width:100%;height:100%;object-fit:contain;grid-area:1/1/4/4}
+.live-original .face-1{transform:translateZ(calc(var(--die)/2))}
+.live-original .face-2{transform:rotateY(90deg) translateZ(calc(var(--die)/2))}
+.live-original .face-3{transform:rotateX(90deg) translateZ(calc(var(--die)/2))}
+.live-original .face-4{transform:rotateX(-90deg) translateZ(calc(var(--die)/2))}
+.live-original .face-5{transform:rotateY(-90deg) translateZ(calc(var(--die)/2))}
+.live-original .face-6{transform:rotateY(180deg) translateZ(calc(var(--die)/2))}
+.live-original .die-result{min-height:4cqw;margin-top:1.8cqw;font-size:3.3cqw;font-weight:bold}
+.live-original .roll-winner .die-result{color:#fff1c3;text-shadow:0 0 1cqw #e2a83f,0 2px 3px black}
+.live-original .dice-summary{font-size:1.55cqw;letter-spacing:.12cqw;min-height:2cqw;margin-top:.5cqw}
+.live-original.no-motion .die-cube,.live-original.no-motion .die-bounce{animation:none!important}
+.live-original .coin-stage{position:absolute;left:30%;top:23%;width:40%;text-align:center;display:none;z-index:10;pointer-events:none;color:#ffe5af;font-family:Georgia,serif;text-shadow:0 2px 5px #000}
+.live-original .coin-stage.active{display:block}
+.live-original .coin-heading,.live-original .coin-answer{font-size:2cqw;letter-spacing:.2cqw;font-weight:bold;min-height:3cqw}
+.live-original .coin-scene{width:15cqw;height:15cqw;margin:1cqw auto;perspective:60cqw}
+.live-original .coin-disc{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.live-original .coin-side{position:absolute;inset:0;border-radius:50%;border:.55cqw double #e7c27d;background:radial-gradient(circle,#2d1720,#10090b 65%,#71502a);box-shadow:inset 0 0 1cqw #c89a55,0 0 .6cqw #a37137;backface-visibility:hidden;display:grid;place-items:center}
+.live-original .coin-side img{width:78%;height:78%;object-fit:contain}
+.live-original .coin-front{transform:translateZ(.2cqw)}
+.live-original .coin-back{transform:rotateY(180deg) translateZ(.2cqw)}
+.live-original{position:absolute;inset:0;container-type:inline-size;overflow:visible;pointer-events:none;text-align:center;line-height:normal;white-space:normal;z-index:1}.live-original>.plate,.live-original>.matchinfo{display:none!important}.live-original:not([data-fx="duelwinner"])>.winner,.live-original:not([data-fx="dueldice"])>.dicefx,.live-original:not([data-fx="duelcoin"])>.coin-stage{display:none!important}.live-original .winner{inset:15% 5% auto}.live-original .dualdice{top:0;width:100%;--die:18cqw}.live-original .dice-heading{font-size:4cqw}.live-original .die-item{width:40cqw}.live-original .die-label{font-size:4cqw}.live-original .die-result{font-size:7cqw}.live-original .dice-summary{font-size:4cqw}.live-original .coin-stage{left:0;top:0;width:100%}.live-original .coin-scene{width:30cqw;height:30cqw}.live-original .coin-heading,.live-original .coin-answer{font-size:5cqw}.live-original .winner-name,.live-original .winner.matchwin .winner-name,.live-original .winner.gamewin .winner-name{font-size:8cqw}.live-original .winner-kicker,.live-original .winner-sub,.live-original .winner.matchwin .winner-sub{font-size:3cqw}.live-original .winner::before,.live-original .winner::after{width:15%}.live-original img{max-width:none;max-height:none}.od-source:has(>.live-original){background:transparent!important;border-color:transparent!important;z-index:10}
+
+.live-original .winner{width:auto;top:15%;left:5%;right:5%;bottom:auto}.live-original .die-face,.live-original .coin-side{box-sizing:border-box}.live-original .die-face img,.live-original .coin-side img{pointer-events:none}
+
+/* V5.3.3 — dice-only layout: preserve the original six-face cube and avoid flattened bounce. */
+.live-original[data-fx="dueldice"] .dice-pair{gap:8cqw}
+.live-original[data-fx="dueldice"] .die-bounce{overflow:visible;opacity:1;transform-style:preserve-3d}
+.live-original[data-fx="dueldice"] .die-cube{overflow:visible;transform-style:preserve-3d}
+.live-original[data-fx="dueldice"] .die-scene{perspective:60cqw}
+.live-original[data-fx="dueldice"] .die-face img{position:static;inset:auto;object-fit:contain}
+.live-original[data-fx="dueldice"] .die-label{margin-bottom:3cqw}
+.live-original[data-fx="dueldice"] .die-result{margin-top:3cqw}

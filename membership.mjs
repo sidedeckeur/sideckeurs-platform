@@ -1,0 +1,3 @@
+// A verified account may hold one organizer and one participant credential per event.
+export function playerLinks(profile,event){return (profile?.events||[]).filter(l=>l.event===event.id&&event.players.some(p=>p.key===l.key));}
+export function canLink(db,profile,event,key){if(!event||!key||!(event.key===key||event.players.some(p=>p.key===key)))return false;const owns=(profile.events||[]).some(l=>l.event===event.id&&l.key===key);if(Object.values(db._profiles||{}).some(q=>q!==profile&&q.events?.some(l=>l.event===event.id&&l.key===key)))return false;return owns||key===event.key||playerLinks(profile,event).length===0;}

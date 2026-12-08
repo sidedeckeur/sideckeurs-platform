@@ -1,0 +1,5 @@
+export const effects=['none','fade','left','right','up','zoom','reveal','glow'];
+const n=(v,d,min,max)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Math.round(Number(v)))):d;
+export function animation(s={}){return {enter:effects.includes(s.enter)?s.enter:'none',exit:effects.includes(s.exit)?s.exit:'none',update:effects.includes(s.update)?s.update:'none',duration:n(s.duration,600,100,3000),delay:n(s.delay,0,0,5000),loop:!!s.loop}}
+export function settings(s={}){return {mode:s.mode==='cut'?'cut':'sweep',direction:s.direction==='right'?'right':'left',duration:n(s.duration,800,200,3000),logo:typeof s.logo==='string'&&s.logo.length<=800000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s.logo)?s.logo:'',sound:typeof s.sound==='string'?s.sound.slice(0,80):'',enabled:s.enabled!==false,smart:s.smart!==false}}
+export function sound(s={}){if(typeof s.data!=='string'||s.data.length>1400000||!/^data:audio\/(mpeg|mp3|wav|x-wav|ogg);base64,[A-Za-z0-9+/]+={0,2}$/.test(s.data))throw Error('Audio MP3, WAV ou OGG, maximum 1 Mo');return {name:String(s.name||'Son').slice(0,100),data:s.data,volume:n(s.volume,70,0,100)}}
