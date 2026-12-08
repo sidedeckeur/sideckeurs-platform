@@ -1,3 +1,4 @@
+import {isIP} from 'node:net';
 export const staging=process.env.STM_MODE==='staging';
 export const cookieFlags=()=>`HttpOnly; SameSite=Strict; Path=/${staging?'; Secure':''}`;
 
@@ -77,3 +78,58 @@ export function exportAccount(db,a){const p=structuredClone(db._profiles[a.profi
 export function deleteAccount(db,a){const p=db._profiles[a.profile];if((p.events||[]).some(l=>db[l.event]?.key===l.key))throw Error('Delete owned tournaments before deleting account');for(const l of p.events||[]){const player=db[l.event]?.players?.find(x=>x.key===l.key);if(player){player.key=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','').slice(0,16);player.name='Deleted player';player.deck='';player.list='';delete player.deckSnapshot;}}for(const q of Object.values(db._profiles)){if(!q.community)continue;q.community.friends=(q.community.friends||[]).filter(x=>x!==a.id);q.community.requests=(q.community.requests||[]).filter(x=>x.from!==a.id);}for(const [k,s] of Object.entries(db._sessions||{}))if(s.id===a.id)delete db._sessions[k];for(const k of ['_profiles','_duels','_broadcast'])if(db[k])delete db[k][a.profile];delete db._accounts[a.id];}
 // Validate actual file headers for uploaded inline media, not just declared MIME.
 export function validateMedia(value){const stack=[value];while(stack.length){const x=stack.pop();if(x&&typeof x==='object'){stack.push(...Object.values(x));continue;}if(typeof x!=='string'||!x.startsWith('data:'))continue;const m=x.match(/^data:(image\/(?:png|jpeg|webp)|audio\/(?:mpeg|mp3|wav|x-wav|ogg|webm));base64,([A-Za-z0-9+/]+={0,2})$/);if(!m)throw Error('Invalid media data');const b=Buffer.from(m[2],'base64'),type=m[1],str=(a,z)=>b.subarray(a,z).toString('ascii');let valid=type==='image/png'?b.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):type==='image/jpeg'?b[0]===255&&b[1]===216&&b[2]===255:type==='image/webp'?str(0,4)==='RIFF'&&str(8,12)==='WEBP':type.endsWith('wav')?str(0,4)==='RIFF'&&str(8,12)==='WAVE':type==='audio/ogg'?str(0,4)==='OggS':type==='audio/webm'?b.subarray(0,4).equals(Buffer.from('1a45dfa3','hex')):str(0,3)==='ID3'||(b[0]===255&&(b[1]&224)===224);if(!valid)throw Error('Invalid media signature');}}
+
+export function clientIP(req) {
+  const peer = req.socket.remoteAddress || 'local';
+
+  const loopback = [
+    '127.0.0.1',
+    '::1',
+    '::ffff:127.0.0.1'
+  ].includes(peer);
+
+  if (staging && loopback) {
+    const ip = req.headers['x-sideckeurs-client-ip'];
+    if (typeof ip === 'string' && isIP(ip)) return ip;
+  }
+
+  return peer;
+}
+
+export function createMailGuard() {
+  let recent = [];
+
+  return (db, save, mail, ip, now = Date.now()) => {
+    const hour = 3600000;
+    const day = 86400000;
+
+    recent = recent.filter(x => x.at > now - hour);
+
+    const history = db._mailQuota ?? [];
+
+    if (!Array.isArray(history) ||
+        history.some(t => !Number.isFinite(t))) {
+      throw Error('Invalid mail quota state');
+    }
+
+    const daily = history.filter(t => t > now - day);
+
+    if (daily.length >= 250) return false;
+
+    const byMail = recent.filter(x => x.mail === mail);
+    const byIP = recent.filter(x => x.ip === ip);
+
+    if (byMail.some(x => x.at > now - 60000))
+      return false;
+
+    if (byMail.length >= 5) return false;
+    if (byIP.length >= 15) return false;
+
+    db._mailQuota = [...daily, now];
+    save();
+
+    recent.push({mail, ip, at: now});
+
+    return true;
+  };
+}

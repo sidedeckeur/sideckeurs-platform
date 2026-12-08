@@ -1,4 +1,4 @@
-import {cookieFlags,sendCode,limiter,staging,exportAccount,deleteAccount} from './security.mjs';
+import {createMailGuard,clientIP,cookieFlags,sendCode,limiter,staging,exportAccount,deleteAccount} from './security.mjs';
 import {canLink} from './membership.mjs';
 import {randomBytes,scrypt,timingSafeEqual,createHash} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -11,9 +11,15 @@ const sessionToken=req=>(req.headers.cookie||'').match(/(?:^|;\s*)stm_session=([
 const clearCookie=res=>res.setHeader('Set-Cookie',`stm_session=; ${cookieFlags()}; Max-Age=0`);
 export function accountFor(db,req){let token=sessionToken(req),session=token&&db._sessions?.[hash(token)];return session&&session.expires>Date.now()?db._accounts?.[session.id]:null}
 export function accountPublic(a){return a?{id:a.id,email:a.email,verified:a.verified,role:a.role}:null}
+const reserveMail=createMailGuard();
 const attempts=limiter(35,60000), perMail=limiter(20,60000);
 export async function accountAction(db,req,res,a,save){db._accounts??={};db._profiles??={};db._sessions??={};let current=accountFor(db,req),op=a.type,mail=email(a.email),now=Date.now();if(op==='logout'){let raw=sessionToken(req);if(raw)delete db._sessions[hash(raw)];clearCookie(res);save();return {}}
-let bucket=req.socket.remoteAddress||'local';if(!attempts(bucket)||(['login','forgot','resend','verify','reset','register'].includes(op)&&!perMail(mail)))throw Error('Too many attempts');const find=()=>Object.values(db._accounts).find(x=>x.email===mail);const code=async(u,purpose)=>{let raw=rand();await sendCode(u.email,purpose,raw);u[purpose]={hash:hash(raw),expires:now+1800000}};const session=u=>{let old=sessionToken(req);if(old)delete db._sessions[hash(old)];for(let [k,v] of Object.entries(db._sessions))if(v.expires<=now)delete db._sessions[k];let raw=rand();db._sessions[hash(raw)]={id:u.id,expires:now+7*86400000};res.setHeader('Set-Cookie',`stm_session=${raw}; ${cookieFlags()}; Max-Age=604800`);save();return accountPublic(u)};
+let bucket=clientIP(req);if(!attempts(bucket)||(['login','forgot','resend','verify','reset','register'].includes(op)&&!perMail(mail)))throw Error('Too many attempts');const find=()=>Object.values(db._accounts).find(x=>x.email===mail);const code=async(u,purpose)=>{
+if(staging&&!reserveMail(db,save,u.email,clientIP(req))){
+  if(op==='forgot'||op==='resend')return;
+  throw Error('Mail temporarily unavailable');
+}
+let raw=rand();await sendCode(u.email,purpose,raw);u[purpose]={hash:hash(raw),expires:now+1800000}};const session=u=>{let old=sessionToken(req);if(old)delete db._sessions[hash(old)];for(let [k,v] of Object.entries(db._sessions))if(v.expires<=now)delete db._sessions[k];let raw=rand();db._sessions[hash(raw)]={id:u.id,expires:now+7*86400000};res.setHeader('Set-Cookie',`stm_session=${raw}; ${cookieFlags()}; Max-Age=604800`);save();return accountPublic(u)};
 if(op==='register'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||mail.length>254)throw Error('Invalid email');if(find())throw Error('Email already registered');let pw=await secret(a.password);if(find())throw Error('Email already registered');let p=newProfile();p.name=String(a.name||'').trim().slice(0,100);if(!p.name)throw Error('Name required');let u={id:rand(),email:mail,role:'user',verified:false,profile:p.id,...pw};await code(u,'verify');if(find())throw Error('Email already registered');db._profiles[p.id]=p;db._accounts[u.id]=u;save();return {message:staging?'Check your email':'Verification code in local server console'}}
 if(op==='verify'||op==='reset'){let u=find(),purpose=op==='verify'?'verify':'reset',c=u?.[purpose];if(!c||c.expires<now||typeof a.code!=='string'||hash(a.code)!==c.hash)throw Error('Invalid or expired code');if(op==='verify')u.verified=true;else{let next=await secret(a.password);if(u[purpose]!==c||c.expires<Date.now())throw Error('Invalid or expired code');Object.assign(u,next);if(current?.id===u.id)clearCookie(res);for(let [k,v] of Object.entries(db._sessions))if(v.id===u.id)delete db._sessions[k]}delete u[purpose];save();return {message:'OK'}}
 if(op==='forgot'||op==='resend'){let u=find();if(u&&(op==='forgot'||!u.verified))await code(u,op==='forgot'?'reset':'verify');save();return {message:staging?'If eligible, check your email':'If eligible, code is in local server console'}}
