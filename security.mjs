@@ -1,7 +1,75 @@
 export const staging=process.env.STM_MODE==='staging';
 export const cookieFlags=()=>`HttpOnly; SameSite=Strict; Path=/${staging?'; Secure':''}`;
-export function startupCheck(){if(!['local','staging'].includes(process.env.STM_MODE||'local'))throw Error('Public deployment disabled pending hosting audit');if(staging&&(!/^https:\/\/[^/]+$/.test(process.env.STM_ORIGIN||'')||!process.env.RESEND_API_KEY||!process.env.STM_MAIL_FROM))throw Error('Staging requires HTTPS origin and mail configuration');}
-export async function sendCode(mail,purpose,raw){if(!staging){console.log(`[LOCAL MAIL ONLY] ${purpose} ${mail}: ${raw}`);return;}const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.STM_MAIL_FROM,to:[mail],subject:'Sideckeurs — '+purpose,text:`Code: ${raw}\nExpires in 30 minutes. Ignore if not requested.`}),signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Mail delivery unavailable');}
+
+const mailProvider = () => process.env.STM_MAIL_PROVIDER || 'resend';
+
+export function startupCheck() {
+  if (!['local', 'staging'].includes(process.env.STM_MODE || 'local'))
+    throw Error('Public deployment disabled pending hosting audit');
+
+  if (staging) {
+    const provider = mailProvider();
+
+    const configured = provider === 'brevo'
+      ? Boolean(process.env.BREVO_API_KEY && process.env.BREVO_MAIL_FROM)
+      : provider === 'resend'
+        ? Boolean(process.env.RESEND_API_KEY && process.env.STM_MAIL_FROM)
+        : false;
+
+    if (!/^https:\/\/[^/]+$/.test(process.env.STM_ORIGIN || '') || !configured)
+      throw Error('Staging requires HTTPS origin and mail configuration');
+  }
+}
+
+export async function sendCode(mail, purpose, raw) {
+  if (!staging) {
+    console.log(`[LOCAL MAIL ONLY] ${purpose} ${mail}: ${raw}`);
+    return;
+  }
+
+  const subject = 'Sideckeurs - ' + purpose;
+  const text = `Code: ${raw}\nExpires in 30 minutes. Ignore if not requested.`;
+
+  let url, headers, body;
+
+  if (mailProvider() === 'brevo') {
+    url = 'https://api.brevo.com/v3/smtp/email';
+    headers = {
+      'api-key': process.env.BREVO_API_KEY,
+      'Content-Type': 'application/json'
+    };
+    body = {
+      sender: {
+        name: process.env.BREVO_MAIL_NAME || 'Sideckeurs',
+        email: process.env.BREVO_MAIL_FROM
+      },
+      to: [{email: mail}],
+      subject,
+      textContent: text
+    };
+  } else {
+    url = 'https://api.resend.com/emails';
+    headers = {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json'
+    };
+    body = {
+      from: process.env.STM_MAIL_FROM,
+      to: [mail],
+      subject,
+      text
+    };
+  }
+
+  const r = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000)
+  });
+
+  if (!r.ok) throw Error('Mail delivery unavailable');
+}
 export function limiter(max,windowMs,capacity=10000){const map=new Map();return (key,now=Date.now())=>{let e=map.get(key);if(!e||e.until<=now){if(map.size>=capacity){for(const [k,v] of map)if(v.until<=now)map.delete(k);if(map.size>=capacity)return false;}e={n:0,until:now+windowMs};map.set(key,e);}return ++e.n<=max;};}
 export function headers(res){for(const [k,v] of Object.entries({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"}))res.setHeader(k,v);if(staging)res.setHeader('Strict-Transport-Security','max-age=31536000');}
 
