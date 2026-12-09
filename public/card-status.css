@@ -1,0 +1,35 @@
+#card-catalog-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0 12px;
+  padding: 16px 8px;
+  border-top: 1px solid rgba(180, 155, 105, .25);
+  font-size: 12px;
+}
+
+#card-catalog-status [data-catalog-title] {
+  font-weight: 600;
+}
+
+#card-catalog-status [data-catalog-detail] {
+  margin-top: 4px;
+  opacity: .7;
+  line-height: 1.5;
+}
+
+#card-catalog-status [data-catalog-dot] {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #a3a3a3;
+}
+
+#card-catalog-status [data-state="ready"] {
+  background: #72b58a;
+}
+
+#card-catalog-status [data-state="unavailable"] {
+  background: #d4a05d;
+}

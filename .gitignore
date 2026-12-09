@@ -12,3 +12,5 @@ node_modules/
 *.sqlite*
 .wrangler/
 __pycache__/
+
+card-catalog.json*
