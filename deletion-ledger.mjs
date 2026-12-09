@@ -3,6 +3,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFile,execFileSync} from 'node:child_process';
 import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
 import {deleteAccount} from './security.mjs';
 
 const marker=/^deleted-[a-f0-9]{64}$/;
@@ -36,9 +37,20 @@ export function applyDeletions(db,names){
   }
   return changed;
 }
-export function openDeletionLedger({dir=process.env.STM_DELETION_LEDGER_DIR,remote=process.env.STM_DELETION_LEDGER_REMOTE,required=process.env.STM_MODE==='staging',transport}={}){
-  if(!dir&&!remote&&!required&&!transport)return null;
-  if(!dir||!path.isAbsolute(dir)||(!remote&&!transport))throw Error('Deletion ledger configuration required');
+// Broker mode never falls back to direct access to remote storage.
+function brokerTransport(socket){
+  if(!path.isAbsolute(socket))throw Error('Invalid deletion ledger socket');
+  const client=fileURLToPath(new URL('./ledger_client.py',import.meta.url));
+  const args=(...a)=>['-B',client,socket,...a];
+  const opt={...options,timeout:70000};
+  const run=(...a)=>execFileSync('/usr/bin/python3',args(...a),opt);
+  const runAsync=(...a)=>promisify(execFile)('/usr/bin/python3',args(...a),opt);
+  return {list(){return JSON.parse(run('list'))},putSync(n){run('put',n)},async put(n){await runAsync('put',n)}};
+}
+export function openDeletionLedger({dir=process.env.STM_DELETION_LEDGER_DIR,remote=process.env.STM_DELETION_LEDGER_REMOTE,required=process.env.STM_MODE==='staging',socket=process.env.STM_DELETION_LEDGER_SOCKET,transport}={}){
+  if(!dir&&!remote&&!socket&&!required&&!transport)return null;
+  if(socket&&(remote||transport))throw Error('Ambiguous deletion ledger transport');
+  if(!dir||!path.isAbsolute(dir)||(!remote&&!socket&&!transport))throw Error('Deletion ledger configuration required');
   if(remote&&!/^[\w-]+:[\w/-]+$/.test(remote))throw Error('Invalid deletion ledger remote');
   // Directory is provisioned separately, not silently recreated on startup.
   const stat=fs.lstatSync(dir);
@@ -46,7 +58,7 @@ export function openDeletionLedger({dir=process.env.STM_DELETION_LEDGER_DIR,remo
   const call=args=>execFileSync('rclone',[...args,...flags],options);
   const asyncCall=args=>promisify(execFile)('rclone',[...args,...flags],options).then(r=>r.stdout);
   const target=n=>remote+'/'+n;
-  const t=transport||{
+  const t=transport||(socket?brokerTransport(socket):null)||{
     list(){if(call(['cat',target(sentinel)])!==contents)throw Error('Deletion ledger sentinel invalid');return call(['lsf',remote,'--files-only','--max-depth','1']).trim().split('\n').filter(Boolean)},
     putSync(n){call(['copyto',path.join(dir,n),target(n),'--immutable']);if(call(['cat',target(n)])!==contents)throw Error('Deletion marker verification failed')},
     async put(n){await asyncCall(['copyto',path.join(dir,n),target(n),'--immutable']);if(await asyncCall(['cat',target(n)])!==contents)throw Error('Deletion marker verification failed')}

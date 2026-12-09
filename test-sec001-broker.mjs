@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {openDeletionLedger,deletionMarker} from './deletion-ledger.mjs';
+import {accountAction,accountFor} from './accounts.mjs';
+import {restoreDatabase,readDatabase} from './storage.mjs';
+const socket=process.env.STM_DELETION_LEDGER_SOCKET;
+assert(socket && path.isAbsolute(socket),'QA socket required');
+assert(!process.env.STM_DELETION_LEDGER_REMOTE,'No direct remote allowed');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'stm-broker-test-'));
+const dir=path.join(root,'ledger'),fresh=path.join(root,'fresh');
+fs.mkdirSync(dir,{mode:0o700});fs.mkdirSync(fresh,{mode:0o700});
+const log=console.log;
+try{
+  const ledger=openDeletionLedger({dir,required:true});
+  assert.equal(ledger.pending(),0);log('PASS - Startup via broker');
+  const db={},req={headers:{},socket:{remoteAddress:'broker-qa'}},res={setHeader(k,v){req.headers.cookie=v.split(';')[0]}};
+  const email='broker-qa@example.invalid',password='QA password 12345!';let code;
+  const run=(type,extra={})=>accountAction(db,req,res,{type,email,...extra},()=>{},ledger);
+  console.log=line=>{const m=String(line).match(/\] verify .*: ([a-f0-9]+)/);if(m)code=m[1]};
+  await run('register',{name:'QA',password,ageConfirmed:true,termsAccepted:true,privacyRead:true});
+  assert(code);await run('verify',{code});await run('login',{password});
+  console.log=log;
+  const a=accountFor(db,req),historical=structuredClone(db),cookie=req.headers.cookie;
+  assert(a);assert.equal((await run('delete',{password,confirm:'DELETE'})).deleted,true);
+  const n=deletionMarker(a.id);assert(fs.existsSync(path.join(dir,n)));assert(!db._accounts[a.id]);assert(!accountFor(db,{headers:{cookie}}));assert.equal(ledger.pending(),0);log('PASS - Account deletion through broker confirmed');
+  const recovered=openDeletionLedger({dir:fresh,required:true});assert(fs.existsSync(path.join(fresh,n)));log('PASS - Fresh ledger imports confirmed marker');
+  const source=path.join(root,'old.json'),dest=path.join(root,'restored.json');fs.writeFileSync(source,JSON.stringify(historical));restoreDatabase(dest,source,{reconcile:d=>recovered.reconcile(d)});
+  for(const file of [dest,dest+'.previous']){const d=readDatabase(file);assert(!d._accounts[a.id]);assert(!accountFor(d,{headers:{cookie}}))}log('PASS - Restore filters active and previous database');
+  assert.throws(()=>openDeletionLedger({dir,socket:path.join(root,'missing.sock'),required:true}));log('PASS - Missing broker fails closed');
+  assert.throws(()=>openDeletionLedger({dir,socket,remote:'sideckeurs-crypt:invalid',required:true}),/Ambiguous/);log('PASS - Direct remote fallback rejected');
+  const pending=deletionMarker('pending-'+path.basename(root));fs.writeFileSync(path.join(dir,pending),'sideckeurs-deletion-v1\n',{mode:0o600});openDeletionLedger({dir,required:true});const after=openDeletionLedger({dir:fresh,required:true});assert.equal(after.pending(),0);assert(fs.existsSync(path.join(fresh,pending)));log('PASS - Startup replays pending marker via broker');
+  log('7/7 INTEGRATION BROKER TESTS PASSED');
+}finally{console.log=log;fs.rmSync(root,{recursive:true,force:true})}

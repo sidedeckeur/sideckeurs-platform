@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {databaseFile,openStorage} from './storage.mjs';
+const data=fs.mkdtempSync(path.join(os.tmpdir(),'stm-data-'));
+const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'stm-cwd-'));
+const old=process.env.STM_DATA_DIR, oldCwd=process.cwd();
+try {
+  process.chdir(cwd);
+  delete process.env.STM_DATA_DIR;
+  assert.equal(databaseFile(),path.join(cwd,'local-data.json'));
+  process.env.STM_DATA_DIR='relative';
+  assert.throws(databaseFile,/absolute/);
+  process.env.STM_DATA_DIR=path.join(data,'missing');
+  assert.throws(databaseFile);
+  console.log('PASS - Default paths and invalid data directory');
+  process.env.STM_DATA_DIR=data;
+  const s=openStorage();s.save({qa:1});s.save({qa:2});
+  assert.equal(JSON.parse(fs.readFileSync(path.join(data,'local-data.json'))).qa,2);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(data,'local-data.json.previous'))).qa,1);
+  assert.equal(fs.readdirSync(path.join(data,'local-backups')).length,1);
+  assert.equal(fs.existsSync(path.join(cwd,'local-data.json')),false);
+  console.log('PASS - Database, previous and snapshots in data directory');
+  fs.writeFileSync(path.join(data,'card-catalog.json'),JSON.stringify({version:'qa',cards:Array.from({length:10000},(_,i)=>({id:i+1,name:'Card '+(i+1)}))}));
+  const {catalogStatus}=await import('./card-catalog.mjs');
+  assert.equal(catalogStatus().version,'qa');
+  console.log('PASS - Catalog loaded from data directory');
+  const restore=fileURLToPath(new URL('./restore-backup.mjs',import.meta.url));
+  const listing=spawnSync(process.execPath,[restore],{cwd,env:process.env,encoding:'utf8'});
+  assert.equal(listing.status,0,listing.stderr);
+  assert.match(listing.stdout,/backup-\d{13}\.json/);
+  console.log('PASS - Restore tool lists configured snapshots');
+}finally{
+  process.chdir(oldCwd);
+  if(old===undefined)delete process.env.STM_DATA_DIR;else process.env.STM_DATA_DIR=old;
+  fs.rmSync(data,{recursive:true,force:true});fs.rmSync(cwd,{recursive:true,force:true});
+}

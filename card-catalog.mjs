@@ -1,8 +1,13 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = 'https://db.ygoprodeck.com/api/v7/';
-const FILE = fileURLToPath(
+const dataDir = process.env.STM_DATA_DIR;
+if (dataDir && (!path.isAbsolute(dataDir) || !fs.statSync(dataDir).isDirectory())) {
+  throw new Error('STM_DATA_DIR must be an existing absolute directory');
+}
+const FILE = dataDir ? path.join(dataDir, 'card-catalog.json') : fileURLToPath(
   new URL('./card-catalog.json', import.meta.url)
 );
 
