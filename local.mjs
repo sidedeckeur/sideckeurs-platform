@@ -1,6 +1,8 @@
 import {cardResponse,startCardSync} from './card-service.mjs';
 import {clientIP,startupCheck,staging,headers,limiter,validateMedia} from './security.mjs';
 startupCheck();const requests=limiter(2400,60000);
+const cardRequests=limiter(240,60000);
+
 import {playerLinks,canLink} from './membership.mjs';
 import {openStorage} from './storage.mjs';
 import {resultSync} from './results.mjs';
@@ -14,7 +16,15 @@ import {enrich,saveDetails} from './sync.mjs';
 import {sharedWish} from './wishlist.mjs';
 import {legalAccepted,accountFor,accountPublic,accountAction} from './accounts.mjs';
 import {newProfile,profileResponse,profileApply} from './profile.mjs';
-import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {create,apply,response} from './core.mjs';const outputSeen=new Map();const duelSyncAt=new Map();const storage=openStorage();let db=storage.db;const save=()=>storage.save(db);const handler=async(req,res)=>{headers(res);const json=(o,c=200)=>{res.writeHead(c,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(o))};try{if(!requests(clientIP(req)))return json({error:'Too many requests'},429);if(!['GET','POST'].includes(req.method))return json({error:'Method not allowed'},405);let u=new URL(req.url,'http://localhost'),k=req.headers['x-key']||'',body='';if(req.method==='POST'&&req.headers.origin&&req.headers.origin!==(staging?process.env.STM_ORIGIN:`http://${req.headers.host}`))return json({error:'Origin forbidden'},403);if(req.method==='POST'){if(staging&&!req.headers.origin)return json({error:'Origin required'},403);if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return json({error:'JSON required'},415);for await(const b of req){body+=b;if(body.length>(u.pathname==='/api/me/profile'?1600000:u.pathname==='/api/broadcast'||u.pathname==='/api/duel'?1600000:180000))throw Error('Too large')}}if(req.method==='POST'&&['/api/me/profile','/api/broadcast','/api/duel'].includes(u.pathname))validateMedia(JSON.parse(body));if(req.socket.localPort===8767&&!['/remote.html','/remote.js','/remote.css','/api/remote/pair','/api/remote/state'].includes(u.pathname))return json({error:'Forbidden'},403);const cardResult=cardResponse(req.method,u);if(cardResult)return json(cardResult.body,cardResult.status);if(u.pathname==='/api/remote/pair'&&req.method==='POST')return json(pair(JSON.parse(body)));if(u.pathname==='/api/remote/state'){const out=remote(db,req.headers['x-remote'],req.method==='POST'?JSON.parse(body):null);if(req.method==='POST')save();return json(out)}let account=accountFor(db,req);
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {create,apply,response} from './core.mjs';const outputSeen=new Map();const duelSyncAt=new Map();const storage=openStorage();let db=storage.db;const save=()=>storage.save(db);const handler=async(req,res)=>{headers(res);const json=(o,c=200)=>{res.writeHead(c,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(o))};try{if(!requests(clientIP(req)))return json({error:'Too many requests'},429);if(!['GET','POST'].includes(req.method))return json({error:'Method not allowed'},405);let u=new URL(req.url,'http://localhost'),k=req.headers['x-key']||'',body='';if(req.method==='POST'&&req.headers.origin&&req.headers.origin!==(staging?process.env.STM_ORIGIN:`http://${req.headers.host}`))return json({error:'Origin forbidden'},403);if(req.method==='POST'){if(staging&&!req.headers.origin)return json({error:'Origin required'},403);if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return json({error:'JSON required'},415);for await(const b of req){body+=b;if(body.length>(u.pathname==='/api/me/profile'?1600000:u.pathname==='/api/broadcast'||u.pathname==='/api/duel'?1600000:180000))throw Error('Too large')}}if(req.method==='POST'&&['/api/me/profile','/api/broadcast','/api/duel'].includes(u.pathname))validateMedia(JSON.parse(body));if(req.socket.localPort===8767&&!['/remote.html','/remote.js','/remote.css','/api/remote/pair','/api/remote/state'].includes(u.pathname))return json({error:'Forbidden'},403);if(
+  u.pathname==='/api/cards' &&
+  !cardRequests(clientIP(req))
+){
+  res.setHeader('Retry-After','60');
+  return json({error:'Too many card searches'},429);
+}
+const cardResult=cardResponse(req.method,u);
+if(cardResult)return json(cardResult.body,cardResult.status);if(u.pathname==='/api/remote/pair'&&req.method==='POST')return json(pair(JSON.parse(body)));if(u.pathname==='/api/remote/state'){const out=remote(db,req.headers['x-remote'],req.method==='POST'?JSON.parse(body):null);if(req.method==='POST')save();return json(out)}let account=accountFor(db,req);
 
 if(account && !legalAccepted(account) &&
    u.pathname.startsWith('/api/') &&

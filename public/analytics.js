@@ -5,5 +5,6 @@ export function aggregate(rows,group,turn='',phase=''){let map=new Map;for(const
 export const versionKey=r=>JSON.stringify([r.deckId,r.snapshot.list]);
 export function versionGroups(rows){return aggregate(rows,r=>[versionKey(r),r.snapshot.name+' · '+(r.version==='current'?'Snapshot':new Date(Number(r.version)).toLocaleDateString())]);}
 export function trend(rows,turn='',phase=''){return aggregate(rows.filter(r=>r.date),r=>[r.date,r.date],turn,phase).sort((a,b)=>a.key.localeCompare(b.key))}
-export const csvCell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';
+import {csvCell} from './csv-safe.js';
+export {csvCell};
 export function exportRows(rows){return [['Matchup',...keys.flatMap(k=>[k+' W',k+' L',k+' D',k+' N',k+' %'])],...rows.map(r=>[r.name,...keys.flatMap(k=>{let s=stat(r[k]);return [s.w,s.l,s.d,s.n,s.rate===null?'':s.rate.toFixed(1)]})])].map(r=>r.map(csvCell).join(',')).join('\r\n')}

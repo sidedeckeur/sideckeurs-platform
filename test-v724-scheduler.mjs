@@ -59,21 +59,15 @@ try {
         throw Error('Simulated outage');
       }
 
-      return {
-        ok: true,
-        json: async () => [{
-          database_version: version,
-          last_update: '2026-12-08 00:00:00'
-        }]
-      };
+      return Response.json([{
+        database_version: version,
+        last_update: '2026-12-08 00:00:00'
+      }]);
     }
 
     if (String(url).endsWith('cardinfo.php')) {
       downloads++;
-      return {
-        ok: true,
-        json: async () => ({data: cards})
-      };
+      return Response.json({data: cards});
     }
 
     throw Error('Unexpected request');

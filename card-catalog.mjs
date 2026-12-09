@@ -6,6 +6,10 @@ const FILE = fileURLToPath(
   new URL('./card-catalog.json', import.meta.url)
 );
 
+const MAX_CATALOG_BYTES = 64 * 1024 * 1024;
+const MAX_VERSION_BYTES = 64 * 1024;
+const MAX_CARDS = 100000;
+
 let snapshot = null;
 let byId = new Map();
 let byName = new Map();
@@ -19,7 +23,10 @@ function normalize(value) {
 function prepare(data) {
   if (!data || !Array.isArray(data.cards) ||
       data.cards.length < 10000 ||
-      typeof data.version !== 'string') {
+      data.cards.length > MAX_CARDS ||
+      typeof data.version !== 'string' ||
+      !data.version.trim() ||
+      data.version.length > 128) {
     throw new Error('Invalid card catalog');
   }
 
@@ -27,9 +34,17 @@ function prepare(data) {
   const names = new Map();
 
   for (const card of data.cards) {
-    if (!Number.isSafeInteger(card.id) ||
+    if (!card || typeof card !== 'object' ||
+        !Number.isSafeInteger(card.id) ||
+        card.id <= 0 ||
         typeof card.name !== 'string' ||
-        !card.name.trim()) {
+        !card.name.trim() ||
+        card.name.length > 512 ||
+        (card.desc !== undefined &&
+          (typeof card.desc !== 'string' ||
+           card.desc.length > 32768)) ||
+        (card.card_images !== undefined &&
+          !Array.isArray(card.card_images))) {
       throw new Error('Invalid card');
     }
 
@@ -74,7 +89,49 @@ async function request(endpoint) {
     throw new Error('YGOPRODeck HTTP ' + response.status);
   }
 
-  return response.json();
+  const limit = endpoint === 'checkDBVer.php'
+    ? MAX_VERSION_BYTES
+    : MAX_CATALOG_BYTES;
+
+  const declared = Number(
+    response.headers.get('content-length')
+  );
+
+  if (declared > limit) {
+    await response.body?.cancel();
+    throw new Error('Remote response too large');
+  }
+
+  if (!response.body) {
+    throw new Error('Missing remote response body');
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+
+      if (done) break;
+
+      total += value.byteLength;
+
+      if (total > limit) {
+        await reader.cancel();
+        throw new Error('Remote response too large');
+      }
+
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return JSON.parse(
+    Buffer.concat(chunks, total).toString('utf8')
+  );
 }
 
 async function remoteVersion() {

@@ -72,7 +72,30 @@ export async function sendCode(mail, purpose, raw) {
   if (!r.ok) throw Error('Mail delivery unavailable');
 }
 export function limiter(max,windowMs,capacity=10000){const map=new Map();return (key,now=Date.now())=>{let e=map.get(key);if(!e||e.until<=now){if(map.size>=capacity){for(const [k,v] of map)if(v.until<=now)map.delete(k);if(map.size>=capacity)return false;}e={n:0,until:now+windowMs};map.set(key,e);}return ++e.n<=max;};}
-export function headers(res){for(const [k,v] of Object.entries({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"}))res.setHeader(k,v);if(staging)res.setHeader('Strict-Transport-Security','max-age=31536000');}
+
+const candidateCSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://images.ygoprodeck.com",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src https://www.youtube-nocookie.com https://player.twitch.tv",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'"
+].join('; ');
+
+export function headers(res){
+if(process.env.STM_CSP_REPORT_ONLY==='1'){
+  res.setHeader(
+    'Content-Security-Policy-Report-Only',
+    candidateCSP
+  );
+}
+for(const [k,v] of Object.entries({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':process.env.STM_CSP_ENFORCE==='1'?candidateCSP:"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"}))res.setHeader(k,v);if(staging)res.setHeader('Strict-Transport-Security','max-age=31536000');}
 
 export function exportAccount(db,a){const p=structuredClone(db._profiles[a.profile]);delete p.key;p.events=(p.events||[]).map(({key,...e})=>e);delete p.wishShare;const b=structuredClone(db._broadcast?.[a.profile]||{});delete b.links;return {account:{
   id:a.id,

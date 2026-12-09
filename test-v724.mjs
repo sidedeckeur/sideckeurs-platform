@@ -23,6 +23,22 @@ try {
   let downloads = 0;
   let checks = 0;
   let invalid = false;
+  let badResponse = '';
+
+  function oversizedStream(chunkSize, count) {
+    let sent = 0;
+    const chunk = new Uint8Array(chunkSize);
+
+    return new Response(new ReadableStream({
+      pull(controller) {
+        if (sent++ < count) {
+          controller.enqueue(chunk);
+        } else {
+          controller.close();
+        }
+      }
+    }));
+  }
 
   const cards = Array.from(
     {length: 10000},
@@ -40,23 +56,37 @@ try {
 
     if (String(url).endsWith('checkDBVer.php')) {
       checks++;
-      return {
-        ok: true,
-        json: async () => [{
-          database_version: version,
-          last_update: '2026-12-08 00:00:00'
-        }]
-      };
+
+      if (badResponse === 'version-header') {
+        return new Response('{}', {
+          headers: {'content-length': '65537'}
+        });
+      }
+
+      if (badResponse === 'version-stream') {
+        return oversizedStream(40960, 2);
+      }
+      return Response.json([{
+        database_version: version,
+        last_update: '2026-12-08 00:00:00'
+      }]);
     }
 
     if (String(url).endsWith('cardinfo.php')) {
       downloads++;
-      return {
-        ok: true,
-        json: async () => ({
-          data: invalid ? [] : cards
-        })
-      };
+
+      if (badResponse === 'catalog-header') {
+        return new Response('{}', {
+          headers: {'content-length': '67108865'}
+        });
+      }
+
+      if (badResponse === 'catalog-stream') {
+        return oversizedStream(1024 * 1024, 65);
+      }
+      return Response.json({
+        data: invalid ? [] : cards
+      });
     }
 
     throw Error('Unexpected request');
@@ -138,6 +168,43 @@ try {
   console.log('PASS - Invalid catalog rejected');
 
   invalid = false;
+
+  for (const mode of [
+    'version-header',
+    'version-stream',
+    'catalog-header',
+    'catalog-stream'
+  ]) {
+    badResponse = mode;
+
+    await assert.rejects(
+      catalog.syncCatalog(),
+      /Remote response too large/
+    );
+
+    assert.equal(catalog.catalogStatus().ready, true);
+    assert.equal(catalog.catalogStatus().version, '1.0');
+    assert.equal(fs.readFileSync(catalogFile, 'utf8'), backup);
+    assert.equal(fs.existsSync(catalogFile + '.write'), false);
+
+    console.log('PASS - Oversized response rejected:', mode);
+  }
+
+  badResponse = '';
+
+  cards[0].desc = 123;
+
+  await assert.rejects(
+    catalog.syncCatalog(),
+    /Invalid card/
+  );
+
+  assert.equal(catalog.catalogStatus().version, '1.0');
+  assert.equal(fs.readFileSync(catalogFile, 'utf8'), backup);
+
+  delete cards[0].desc;
+
+  console.log('PASS - Invalid card structure rejected');
 
   const updated = await catalog.syncCatalog();
 

@@ -22,4 +22,22 @@ for(const n of [16,32,64,128,256]){
 const p=newProfile(),other=newProfile(),a={profile:p.id,verified:true},db={_profiles:{[p.id]:p,[other.id]:other},_accounts:{a}};
 const image='data:image/png;base64,AAAA';profileApply(p,p.key,{type:'overlay-media',key:'deck:Test',kind:'art',image});assert.equal(profileResponse(p,p.key).overlayMedia['deck:Test'],image);assert.deepEqual(profileResponse(other,other.key).overlayMedia,{});profileApply(p,p.key,{type:'overlay-media',key:'deck:Test',kind:'art',image:null});assert.equal(profileResponse(p,p.key).overlayMedia['deck:Test'],undefined);
 action(db,a,{type:'preview',key:'official:versus',simulation:true});action(db,a,{type:'take'});action(db,a,{type:'link',mode:'program'});const token=config(db,a).links[0].token;const start=performance.now();for(let i=0;i<14400;i++){assert.equal(publicOutput(db,token).dataStatus,'simulation');}console.log(`Broadcast: 14400 consecutive projections (4h at 1 Hz, accelerated), ${Math.round(performance.now()-start)} ms`);
-assert.equal(localizeNotice('Forbidden'), 'Accès refusé');assert.equal(localizeNotice('Connexion requise',true),'Sign in required');const attrs={};const target={setAttribute:(k,v)=>attrs[k]=v,classList:{toggle:()=>{}}};notify(target,'Saved');assert.equal(target.textContent,'Saved');assert.equal(attrs['aria-live'],'polite');assert.equal(JSON.parse(readFileSync('package.json')).version,'7.2.0');console.log('V7.1 media add/remove isolation, notifications and version OK');
+assert.equal(localizeNotice('Forbidden'), 'Accès refusé');assert.equal(localizeNotice('Connexion requise',true),'Sign in required');const attrs={};const target={setAttribute:(k,v)=>attrs[k]=v,classList:{toggle:()=>{}}};notify(target,'Saved');assert.equal(target.textContent,'Saved');assert.equal(attrs['aria-live'],'polite');
+const releaseVersion = JSON.parse(
+  readFileSync('package.json')
+).version;
+
+assert.match(
+  releaseVersion,
+  /^\d+\.\d+\.\d+$/
+);
+
+const [major, minor, patch] =
+  releaseVersion.split('.').map(Number);
+
+assert.ok(
+  major > 7 ||
+  (major === 7 && minor >= 2),
+  'Expected version 7.2.0 or newer'
+);
+console.log('V7.1 media add/remove isolation, notifications and version OK');
