@@ -1,3 +1,4 @@
+import {cardImages} from './card-images.mjs';
 import {cardResponse,startCardSync} from './card-service.mjs';
 import {clientIP,startupCheck,staging,headers,validateMedia} from './security.mjs';
 import {openDeletionLedger} from './deletion-ledger.mjs';
@@ -27,6 +28,7 @@ const handler=async(req,res)=>{headers(res);const json=(o,c=200)=>{res.writeHead
   res.setHeader('Retry-After','60');
   return json({error:'Too many card searches'},429);
 }
+if(await cardImages.serve(req,res,u))return;
 const cardResult=cardResponse(req.method,u);
 if(cardResult)return json(cardResult.body,cardResult.status);if(u.pathname==='/api/remote/pair'&&req.method==='POST')return json(pair(JSON.parse(body)));if(u.pathname==='/api/remote/state'){const out=remote(db,req.headers['x-remote'],req.method==='POST'?JSON.parse(body):null);if(req.method==='POST')save();return json(out)}let account=accountFor(db,req);
 

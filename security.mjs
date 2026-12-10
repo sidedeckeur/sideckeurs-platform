@@ -77,7 +77,7 @@ const candidateCSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://images.ygoprodeck.com",
+  "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
