@@ -16,7 +16,7 @@ export function createImageCache({dir = path.resolve(process.env.STM_DATA_DIR ||
   async function init() {
     await fs.mkdir(dir,{recursive:true,mode:0o700});
     const st = await fs.lstat(dir);
-    if (!st.isDirectory() || st.isSymbolicLink() || (st.mode & 0o077)) throw Error('Unsafe image cache directory');
+    if (!st.isDirectory() || st.isSymbolicLink() || (process.platform!=='win32'&&(st.mode & 0o077))) throw Error('Unsafe image cache directory');
     for (const entry of await fs.readdir(dir,{withFileTypes:true})) {
       if (entry.isFile() && pattern.test(entry.name)) used += (await fs.stat(path.join(dir,entry.name))).size;
       else if (entry.isFile() && /^\.part-[a-f0-9-]{36}$/.test(entry.name)) await fs.unlink(path.join(dir,entry.name));

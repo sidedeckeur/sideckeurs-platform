@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {editAmount,lpCommand} from './public/duel/keypad.mjs';
+let amount='';
+for(const k of ['1','5','00'])amount=editAmount(amount,k);
+assert.equal(amount,'1500');
+assert.deepEqual(lpCommand(1,amount,-1),{type:'lp',i:1,n:-1500});
+assert.deepEqual(lpCommand(0,amount,1),{type:'lp',i:0,n:1500});
+assert.equal(editAmount(amount,'backspace'),'150');
+assert.equal(editAmount(amount,'clear'),'');
+assert.equal(editAmount('','000'),'0');
+assert.equal(editAmount('0','4'),'4');
+assert.equal(editAmount('999','000'),'999000');
+assert.equal(editAmount('999999','1'),'999999');
+assert.equal(editAmount('123','oops'),'123');
+for(const a of ['', '0', '-3', '1000000', '3.5', '1e2'])assert.equal(lpCommand(0,a,-1),null);
+assert.equal(lpCommand(2,'500',-1),null);
+assert.equal(lpCommand(1,'500',0),null);
+console.log('PASS - numeric entry, shortcuts, correction, limits, signed player commands');

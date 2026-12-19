@@ -11,19 +11,22 @@ const sessionToken=req=>(req.headers.cookie||'').match(/(?:^|;\s*)stm_session=([
 const clearCookie=res=>res.setHeader('Set-Cookie',`stm_session=; ${cookieFlags()}; Max-Age=0`);
 export function accountFor(db,req){let token=sessionToken(req),session=token&&db._sessions?.[hash(token)];return session&&session.expires>Date.now()?db._accounts?.[session.id]:null}
 
-const legalVersion = '2026-12-09';
+const legalVersion = '2026-12-19';
+// Policy update is informational for already-accepted accounts. Never rewrite
+// their previous acceptance to claim they accepted the new text.
+const legacyLegalVersion = '2026-12-09';
 
 export function legalAccepted(a) {
   return Boolean(
     a?.legal?.minimumAgeConfirmed === 16 &&
-    a.legal.termsVersion === legalVersion &&
-    a.legal.privacyVersion === legalVersion &&
+    a.legal.termsVersion === a.legal.privacyVersion &&
+    [legalVersion,legacyLegalVersion].includes(a.legal.termsVersion) &&
     Number.isFinite(Date.parse(a.legal.acceptedAt))
   );
 }
 
 export function accountPublic(a){return a?{id:a.id,email:a.email,verified:a.verified,role:a.role,
-legalRequired:!legalAccepted(a)}:null}
+legalRequired:!legalAccepted(a),legalUpdate:legalAccepted(a)&&a.legal.termsVersion!==legalVersion,legalVersion}:null}
 const reserveMail=createMailGuard();
 const attempts=limiter(35,60000), perMail=limiter(20,60000);
 export async function accountAction(db,req,res,a,save,ledger=null){db._accounts??={};db._profiles??={};db._sessions??={};let current=accountFor(db,req),op=a.type,mail=email(a.email),now=Date.now();if(op==='logout'){let raw=sessionToken(req);if(raw)delete db._sessions[hash(raw)];clearCookie(res);save();return {}}

@@ -1,3 +1,19 @@
-export const params=new URLSearchParams(location.hash.slice(1));export const id=params.get('room')||'account',key='account';const output=location.pathname.endsWith('overlay.html');export async function request(url,opts){const r=await fetch(url,opts);if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.statusText);return r.json()}
-export function connect(receive,status=()=>{}){let busy=false,rev=-1;const poll=async()=>{if(busy)return;busy=true;try{const d=await request(output?`/api/duel/output?id=${encodeURIComponent(id)}&rev=${rev}`:`/api/duel?rev=${rev}`);if(!d.unchanged){const s=output?d:d.state;rev=s.rev;receive(s)}status(true)}catch(e){status(false);if(!output&&e.message==='Sign in required')location.replace('/?account=login')}finally{busy=false}};poll();setInterval(poll,350)}
+import {fetchJSON,pollDelay} from '../polling.js';
+export const params=new URLSearchParams(location.hash.slice(1)),id=params.get('room')||'account',key='account';
+const output=location.pathname.endsWith('overlay.html');
+export const request=fetchJSON;
+export function connect(receive,status=()=>{}){
+  let rev=-1,failures=0;
+  async function poll(){
+    if(!output&&document.hidden){setTimeout(poll,3000);return;}
+    let error;
+    try{
+      const d=await request(output?`/api/duel/output?id=${encodeURIComponent(id)}&rev=${rev}`:`/api/duel?rev=${rev}`,{signal:AbortSignal.timeout(5000)});
+      if(!d.unchanged){const s=output?d:d.state;rev=s.rev;receive(s)}
+      status(true);failures=0;
+    }catch(e){error=e;failures++;status(false);if(!output&&e.status===403){location.replace('/?account=login');return;}}
+    setTimeout(poll,pollDelay(failures,error,output?350:750));
+  }
+  poll();
+}
 export const send=a=>request('/api/duel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)});

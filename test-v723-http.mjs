@@ -101,6 +101,11 @@ try{
   const file=path.join(dir,'local-data.json');
   const db=JSON.parse(await readFile(file,'utf8'));
 
+  assert.equal(db._accounts[bb.id].legal.termsVersion,'2026-12-19');
+  assert.equal(db._accounts[bb.id].legal.privacyVersion,'2026-12-19');
+  db._accounts[bb.id].legal.termsVersion='2026-12-09';
+  db._accounts[bb.id].legal.privacyVersion='2026-12-09';
+  const previousAcceptance=structuredClone(db._accounts[bb.id].legal);
   delete db._accounts[aa.id].legal;
   delete db._accounts[cc.id].legal;
 
@@ -140,7 +145,9 @@ try{
 
   assert.equal((await b('/api/account')).legalRequired,false);
   assert.ok(await b('/api/me/profile'));
-  console.log('OK 9 - Autre compte non affecte');
+  assert.equal((await b('/api/account')).legalUpdate,true);
+  assert.deepEqual((await b('/api/account',{type:'export'})).account.legal,previousAcceptance);
+  console.log('OK 9 - Ancienne acceptation valide et non modifiee');
 
   await a('/api/account',{
     type:'acceptLegal',
@@ -192,6 +199,8 @@ try{
   await stop();
   const finalDb=JSON.parse(await readFile(file,'utf8'));
   assert.equal(finalDb._accounts[cc.id],undefined);
+  assert.equal(finalDb._accounts[aa.id].legal.termsVersion,'2026-12-19');
+  assert.deepEqual(finalDb._accounts[bb.id].legal,previousAcceptance);
   console.log('OK 16 - Suppression persistante');
 
   console.log('16/16 TESTS REUSSIS');

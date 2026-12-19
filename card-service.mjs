@@ -1,11 +1,12 @@
 import {
   catalogStatus,
   findCards,
+  searchCards,
   syncCatalog
 } from './card-catalog.mjs';
 
 export function cardResponse(method, url) {
-  const routes = ['/api/cards', '/api/cards/status'];
+  const routes = ['/api/cards', '/api/cards/status', '/api/cards/search'];
 
   if (!routes.includes(url.pathname)) return null;
 
@@ -23,6 +24,12 @@ export function cardResponse(method, url) {
 
   if (!status.ready) {
     return reply(503, {error: 'Card catalog unavailable'});
+  }
+
+  if(url.pathname==='/api/cards/search'){
+    const query=(url.searchParams.get('q')||'').trim(),rarity=(url.searchParams.get('rarity')||'').trim(),page=Number(url.searchParams.get('page')||1);
+    if(query.length<2||query.length>100||rarity.length>100||!Number.isInteger(page)||page<1||page>500)return reply(400,{error:'Invalid search'});
+    return reply(200,searchCards({query,rarity,page}));
   }
 
   const keys = ['id', 'name', 'fname'].filter(
@@ -62,7 +69,8 @@ export function startCardSync() {
         '[Card catalog]',
         result.updated ? 'Updated' : 'Unchanged',
         result.version,
-        result.cards
+        result.cards,
+        `(${result.frenchNames} noms français)`
       );
     } catch (error) {
       console.warn(

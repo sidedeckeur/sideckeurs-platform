@@ -5,12 +5,12 @@
   "scripts": {
     "dev": "node local.mjs",
     "deploy": "node -e \"console.error('Public deployment disabled pending hosting audit');process.exit(1)\"",
-    "test": "node test.mjs && node test-competition.mjs && node test-v3.mjs && node test-accounts.mjs && node test-v32.mjs && node test-sessions.mjs && node test-v331.mjs && node test-v341.mjs && node test-v342.mjs && node test-v343.mjs && node test-v344.mjs && node test-v345.mjs && node test-v347.mjs && node test-v348.mjs && node test-v41.mjs && node test-v42.mjs && node test-v43.mjs && node test-v431.mjs && node test-v44.mjs && node test-v44-http.mjs && node test-v45.mjs && node test-v47.mjs && node test-duel-original.mjs && node test-v51.mjs && node test-v52.mjs && node test-v52-http.mjs && node test-v53.mjs && node test-v531.mjs && node test-v532.mjs && node test-v533.mjs && node test-v54.mjs && node test-v55.mjs && node test-v56.mjs && node test-v57.mjs && node test-v571.mjs && node test-v71.mjs && node test-v72.mjs && node test-v723-http.mjs && node test-v724.mjs && node test-v724-scheduler.mjs && node test-v725-csv.mjs && node test-v726.mjs && node test-sec001-paths.mjs && node test-card-images.mjs",
+    "test": "node test.mjs && node test-competition.mjs && node test-v3.mjs && node test-accounts.mjs && node test-v32.mjs && node test-sessions.mjs && node test-v331.mjs && node test-v341.mjs && node test-v342.mjs && node test-v343.mjs && node test-v344.mjs && node test-v345.mjs && node test-v347.mjs && node test-v348.mjs && node test-v41.mjs && node test-v42.mjs && node test-v43.mjs && node test-v431.mjs && node test-v44.mjs && node test-v44-http.mjs && node test-v45.mjs && node test-v47.mjs && node test-duel-original.mjs && node test-v51.mjs && node test-v52.mjs && node test-v52-http.mjs && node test-v53.mjs && node test-v531.mjs && node test-v532.mjs && node test-v533.mjs && node test-v54.mjs && node test-v55.mjs && node test-v56.mjs && node test-v57.mjs && node test-v571.mjs && node test-v71.mjs && node test-v72.mjs && node test-v723-http.mjs && node test-v724.mjs && node test-v724-scheduler.mjs && node test-v725-csv.mjs && node test-v726.mjs && node test-sec001-paths.mjs && node test-card-images.mjs && node test-v729-phase1.mjs && node test-v729-keypad.mjs && node test-v729-standalone-keypad.mjs && node test-v729-phase3.mjs && node test-v729-phase4.mjs && node test-v729-phase5.mjs",
     "start": "node local.mjs",
     "test+": " && node test-v723-http.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
   },
-  "version": "7.2.8"
+  "version": "7.2.9"
 }

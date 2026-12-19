@@ -19,11 +19,18 @@ let snapshot = null;
 let byId = new Map();
 let byName = new Map();
 let pending = null;
+let searchIndex = [];
+let frenchCount = 0;
+let frenchRetryAt = 0;
 
 function normalize(value) {
-  return String(value).normalize('NFKC')
-    .trim().toLowerCase();
+  return String(value).normalize('NFKD').replace(/\p{M}/gu,'')
+    .replace(/[’‘]/g,"'").trim().toLowerCase();
 }
+const validName=v=>typeof v==='string'&&v.trim()&&v.length<=512;
+const frName=(card,data=snapshot)=>data?.frenchNames?.[card.id]||card.name_fr||card.nameFr||'';
+const raritiesOf=card=>[...new Set((Array.isArray(card.card_sets)?card.card_sets:[]).map(s=>s?.set_rarity).filter(v=>typeof v==='string'&&v.length>0&&v.length<=100))].sort((a,b)=>a.localeCompare(b));
+
 
 function prepare(data) {
   if (!data || !Array.isArray(data.cards) ||
@@ -55,6 +62,7 @@ function prepare(data) {
 
     ids.set(String(card.id), card);
     names.set(normalize(card.name), card);
+    const fr=frName(card,data);if(validName(fr)&&!names.has(normalize(fr)))names.set(normalize(fr),card);
   }
 
   for (const card of data.cards) {
@@ -73,6 +81,8 @@ function activate(data, indexes) {
   snapshot = data;
   byId = indexes.ids;
   byName = indexes.names;
+  searchIndex=data.cards.map(card=>({card,fr:validName(frName(card,data))?frName(card,data):'',keys:[normalize(card.name),normalize(frName(card,data))].filter(Boolean),rarities:raritiesOf(card)}));
+  frenchCount=searchIndex.reduce((n,x)=>n+Number(Boolean(x.fr)),0);
 }
 
 if (fs.existsSync(FILE)) {
@@ -156,6 +166,7 @@ export function catalogStatus() {
     version: snapshot?.version ?? null,
     cards: snapshot?.cards.length ?? 0,
     indexedIds: byId.size,
+    frenchNames: frenchCount,
     lastSync: snapshot?.lastSync ?? null,
     sourceUpdated: snapshot?.sourceUpdated ?? null
   };
@@ -176,15 +187,47 @@ export function findCards({ id, name, fname } = {}) {
   const query = normalize(fname ?? '');
   if (!query || !snapshot) return [];
 
-  return snapshot.cards.filter(
-    card => normalize(card.name).includes(query)
-  );
+  return searchIndex.filter(x=>x.keys.some(k=>k.includes(query))).map(x=>x.card);
 }
 
+// Compact, paginated public search — no card text or pricing payload required.
+export function searchCards({query='',rarity='',page=1,limit=18}={}){
+  const q=normalize(query),rr=normalize(rarity);
+  if(q.length<2||!snapshot)return {data:[],total:0,rarities:[],page};
+  const matches=searchIndex.filter(x=>x.keys.some(k=>k.includes(q)));
+  const rarities=[...new Set(matches.flatMap(x=>x.rarities))].sort((a,b)=>a.localeCompare(b));
+  const rank=x=>x.keys.includes(q)?0:x.keys.some(k=>k.startsWith(q))?1:2;
+  const filtered=matches.filter(x=>!rr||x.rarities.some(r=>normalize(r)===rr)).sort((a,b)=>rank(a)-rank(b)||a.card.name.localeCompare(b.card.name));
+  const data=filtered.slice((page-1)*limit,page*limit).map(({card,fr,rarities})=>({
+    id:card.id,name:card.name,nameFr:fr,rarities,
+    images:[...new Set((card.card_images||[]).map(x=>x.id).filter(id=>Number.isSafeInteger(id)&&id>0&&id<=9999999999))].slice(0,24)
+  }));
+  return {data,total:filtered.length,rarities,page};
+}
+async function frenchNames(version,cards,previous={}){
+  if(process.env.STM_CARD_SYNC_FR!=='1'||Date.now()<frenchRetryAt)return null;
+  try{
+    const response=await request('cardinfo.php?language=fr'),ids=new Set(cards.map(c=>c.id)),names={};
+    if(!Array.isArray(response.data)||response.data.length<5000)throw Error('French catalog incomplete');
+    for(const c of response.data)if(ids.has(c?.id)&&validName(c.name))names[c.id]=c.name;
+    if(Object.keys(names).length<5000)throw Error('French catalog incomplete');
+    return {frenchNames:{...Object.fromEntries(Object.entries(previous).filter(([id,v])=>ids.has(Number(id))&&validName(v))),...names},frenchVersion:version.database_version};
+  }catch(error){frenchRetryAt=Date.now()+3600000;console.warn('[Card catalog] French translations unavailable; English retained');return null;}
+}
+function persistCatalog(next,indexes){
+  const temporary=FILE+'.write';
+  try{fs.writeFileSync(temporary,JSON.stringify(next),{mode:0o600,flush:true});fs.renameSync(temporary,FILE);}
+  finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
+  activate(next,indexes);
+}
 async function synchronize() {
   const version = await remoteVersion();
 
   if (snapshot?.version === version.database_version) {
+    if(snapshot.frenchVersion!==version.database_version){
+      const fr=await frenchNames(version,snapshot.cards,snapshot.frenchNames);
+      if(fr){const next={...snapshot,...fr};persistCatalog(next,prepare(next));return {...catalogStatus(),updated:true};}
+    }
     return { ...catalogStatus(), updated: false };
   }
 
@@ -199,7 +242,9 @@ async function synchronize() {
     version: version.database_version,
     sourceUpdated: version.last_update,
     lastSync: new Date().toISOString(),
-    cards: result.data
+    cards: result.data,
+    ...(snapshot?.frenchNames?{frenchNames:snapshot.frenchNames,frenchVersion:snapshot.frenchVersion}:{}),
+    ...(Array.isArray(result.data)?await frenchNames(version,result.data,snapshot?.frenchNames):null)
   };
 
   const indexes = prepare(next);
@@ -209,21 +254,7 @@ async function synchronize() {
     throw new Error('Unexpected catalog size reduction');
   }
 
-  const temporary = FILE + '.write';
-
-  try {
-    fs.writeFileSync(temporary, JSON.stringify(next), {
-      mode: 0o600,
-      flush: true
-    });
-    fs.renameSync(temporary, FILE);
-  } finally {
-    if (fs.existsSync(temporary)) {
-      fs.unlinkSync(temporary);
-    }
-  }
-
-  activate(next, indexes);
+  persistCatalog(next,indexes);
 
   return { ...catalogStatus(), updated: true };
 }
