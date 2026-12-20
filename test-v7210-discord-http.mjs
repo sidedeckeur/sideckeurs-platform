@@ -32,7 +32,9 @@ try {
     assert.equal(options.headers.Authorization, 'Bot FAUX_TOKEN_TEST');
 
     const body = JSON.parse(options.body);
-    assert.equal(body.embeds.length, 1);
+    assert.equal(body.flags, 32768);
+    assert.equal(body.components[0].type, 17);
+    assert.equal(body.components[0].components.filter(c=>c.type===12).length, 1);
     assert.deepEqual(body.allowed_mentions, {parse: []});
 
     return {

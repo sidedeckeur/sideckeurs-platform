@@ -22,7 +22,7 @@ const profile = {
   ]
 };
 
-const message = buildWishlistMessage(profile, origin);
+const message = buildWishlistMessage(profile, origin, () => []);
 
 assert.equal(message.embeds.length, 10);
 console.log('PASS - Maximum de 10 cartes');

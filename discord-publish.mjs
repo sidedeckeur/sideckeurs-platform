@@ -1,3 +1,4 @@
+import {findCards} from './card-catalog.mjs';
 const DISCORD_API = 'https://discord.com/api/v10';
 
 const safe = (value, max = 200) =>
@@ -7,33 +8,75 @@ const safe = (value, max = 200) =>
     .trim()
     .slice(0, max);
 
-export function buildWishlistMessage(profile, origin) {
-  const rows = (profile.wishlist || [])
-    .filter(card => card.found < card.target)
-    .slice(0, 10);
+
+function rarityColor(rarity) {
+  const r = rarity.toLowerCase();
+
+  if (r.includes('starlight')) return 0xC4E7FF;
+  if (r.includes('quarter century')) return 0xD4AF37;
+  if (r.includes('collector')) return 0x79C7BD;
+  if (r.includes('ultimate')) return 0xCB9252;
+  if (r.includes('secret')) return 0xD6C3EE;
+  if (r.includes('ultra')) return 0xE4C36F;
+  if (r.includes('super')) return 0x81A9DA;
+  if (r === 'common') return 0xA0A0A0;
+  return 0xBFA16A;
+}
+
+function englishName(card, lookup) {
+  if (card.cardId) {
+    try {
+      const [entry] = lookup({id: card.cardId});
+      if (entry?.name) return entry.name;
+    } catch {}
+  }
+  return card.name;
+}
+
+const markdown = value =>
+  String(value).replace(/[\\`*_~|<>\[\]()]/g, '\\$&');
+
+export function buildWishlistMessage(profile, origin, lookup = findCards) {
+  const missing = (profile.wishlist || [])
+    .filter(card => card.found < card.target);
+
+  const rows = missing.slice(0, 10);
 
   if (!rows.length) {
     throw new Error('Aucune carte recherchée à publier.');
   }
 
-  const username = safe(profile.name || 'Membre Sideckeurs', 80);
+  const total = rows.reduce(
+    (sum, card) => sum + card.target - card.found, 0
+  );
+
+  const username = markdown(safe(
+    profile.name || 'Membre Sideckeurs', 80
+  ));
+
+  const content = [
+    '# SIDECKEURS · CARD EXCHANGE',
+    '## Cartes recherchées',
+    'Publié par **' + username + '**',
+    rows.length + ' carte(s) · ' + total + ' exemplaire(s)',
+    ...(missing.length > 10
+      ? ['10 premières cartes sur ' + missing.length + '.']
+      : [])
+  ].join('\n');
 
   return {
-    content: `🃏 **Recherche de cartes — ${username}**`,
-    allowed_mentions: { parse: [] },
+    content,
+    allowed_mentions: {parse: []},
     embeds: rows.map(card => {
       const remaining = card.target - card.found;
+      const name = englishName(card, lookup);
+      const rarity = safe(card.rarity || 'Any rarity', 100);
       const imageId = card.imageId || card.cardId;
 
       const embed = {
-        title: safe(`${remaining} × ${card.name}`, 256),
-        description: safe(
-          [card.rarity, card.edition, card.language, card.condition]
-            .filter(Boolean)
-            .join(' · ') || 'Rareté non précisée',
-          4096
-        ),
-        color: 0xD4AF37
+        title: safe(`${remaining} × ${name}`, 230),
+        description: 'Rareté : **' + markdown(rarity) + '**',
+        color: rarityColor(rarity)
       };
 
       if (/^\d{1,10}$/.test(String(imageId || ''))) {
@@ -43,7 +86,56 @@ export function buildWishlistMessage(profile, origin) {
       }
 
       return embed;
-    })
+    }),
+    components: [{
+      type: 1,
+      components: [{
+        type: 2,
+        style: 5,
+        label: 'Accéder à Sideckeurs',
+        url: origin
+      }]
+    }]
+  };
+}
+
+
+export function cardExchangePayload(message) {
+  const components = [
+    {type: 10, content: message.content}
+  ];
+
+  for (const card of message.embeds) {
+    const match = card.title.match(/^(\d+) × (.*)$/);
+
+    components.push(
+      {type: 14, divider: true, spacing: 1},
+      {
+        type: 10,
+        content: `# ×${match[1]}\n**${markdown(match[2])}**\n${card.description.replace(/^Rareté : /, '')}`
+      }
+    );
+
+    if (card.thumbnail?.url) {
+      components.push({
+        type: 12,
+        items: [{
+          media: {url: card.thumbnail.url}
+        }]
+      });
+    }
+  }
+
+  components.push(...message.components);
+
+  return {
+    flags: 32768,
+    allowed_mentions: {parse: []},
+    components: [{
+      type: 17,
+      accent_color: 0xD4AF37,
+      components
+    }]
   };
 }
 
@@ -70,7 +162,7 @@ export async function publishWishlist(profile, env = process.env) {
         Authorization: `Bot ${token}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(message),
+      body: JSON.stringify(cardExchangePayload(message)),
       signal: AbortSignal.timeout(10000)
     }
   );

@@ -13,7 +13,7 @@ globalThis.fetch = async (url, options = {}) => {
 
   const body = JSON.parse(options.body);
 
-  if (!body.embeds?.length || body.allowed_mentions?.parse?.length) {
+  if (body.components?.[0]?.type !== 17 || body.allowed_mentions?.parse?.length) {
     throw new Error('TEST: message Discord invalide');
   }
 
